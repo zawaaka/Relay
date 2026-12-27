@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace VibeBridge
@@ -11,22 +12,42 @@ namespace VibeBridge
         public static readonly Color Line = ColorTranslator.FromHtml("#23232a");
         public static readonly Color Ink = ColorTranslator.FromHtml("#e4e4e7");
         public static readonly Color Muted = ColorTranslator.FromHtml("#8e8e98");
+        public static readonly Color DisabledInk = ColorTranslator.FromHtml("#5c5c68");
+        public static readonly Color DisabledBack = ColorTranslator.FromHtml("#111115");
         public static readonly Color Accent = ColorTranslator.FromHtml("#f3a6c8");
         public static readonly Color OkColor = ColorTranslator.FromHtml("#6ee7b7");
         public static readonly Color ErrColor = ColorTranslator.FromHtml("#fda4af");
         public static readonly Color WarnColor = ColorTranslator.FromHtml("#fcd34d");
 
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        private static void ApplyDarkTitleBar(IntPtr handle)
+        {
+            try
+            {
+                int dark = 1;
+                DwmSetWindowAttribute(handle, 20, ref dark, sizeof(int));
+                int captionColor = ColorTranslator.ToWin32(Back);
+                DwmSetWindowAttribute(handle, 35, ref captionColor, sizeof(int));
+                int textColor = ColorTranslator.ToWin32(Ink);
+                DwmSetWindowAttribute(handle, 36, ref textColor, sizeof(int));
+            }
+            catch { }
+        }
+
         private void BuildLayout()
         {
-            Text = "Relay";
+            Text = "Relay v" + Updater.CurrentVersion;
             BackColor = Back;
             ForeColor = Ink;
             Font = new Font("Segoe UI", 9.5f);
             AutoScaleDimensions = new SizeF(96f, 96f);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(790, 480);
-            MinimumSize = new Size(710, 400);
+            ClientSize = new Size(800, 480);
+            MinimumSize = new Size(720, 400);
             Padding = new Padding(14);
+            HandleCreated += delegate { ApplyDarkTitleBar(Handle); };
 
             try
             {
@@ -46,6 +67,9 @@ namespace VibeBridge
             topRight.Margin = new Padding(0);
             topRight.Padding = new Padding(0);
 
+            updateButton = MakeButton(topRight, "↻ Обновить", OnUpdate);
+            updateButton.Margin = new Padding(0, 1, 6, 0);
+
             settingsButton = MakeButton(topRight, "⚙ Настройки", OnSettings);
             settingsButton.Margin = new Padding(0, 1, 6, 0);
 
@@ -63,8 +87,8 @@ namespace VibeBridge
             chooseButton = MakeButton(topLeft, "Выбрать проект", OnChoose);
             chooseButton.Margin = new Padding(0, 1, 6, 0);
 
-            openFolderButton = MakeButton(topLeft, "📂 Открыть", OnOpenFolder);
-            openFolderButton.Margin = new Padding(0, 1, 8, 0);
+            openButton = MakeButton(topLeft, "📂 Открыть", OnOpenProject);
+            openButton.Margin = new Padding(0, 1, 8, 0);
 
             statusBadge.AutoSize = true;
             statusBadge.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
@@ -157,7 +181,7 @@ namespace VibeBridge
             string lower = text.ToLowerInvariant();
             if (lower.Contains("ошиб") || lower.Contains("провален") || lower.Contains("error") || lower.Contains("не выполнен"))
                 msgColor = ErrColor;
-            else if (lower.Contains("успешн") || lower.Contains("отправлено на github") || lower.Contains("изменено файлов") || lower.Contains("создан"))
+            else if (lower.Contains("успешн") || lower.Contains("отправлено на github") || lower.Contains("изменено файлов") || lower.Contains("создан") || lower.Contains("доступно обновление"))
                 msgColor = OkColor;
             else if (lower.Contains("проверка") || lower.Contains("пропущен") || lower.Contains("откат"))
                 msgColor = WarnColor;
@@ -217,6 +241,16 @@ namespace VibeBridge
             button.BackColor = Back;
             button.ForeColor = Ink;
             button.Cursor = Cursors.Hand;
+            button.Paint += delegate(object s, PaintEventArgs e)
+            {
+                Button b = (Button)s;
+                if (b.Enabled) return;
+                using (SolidBrush bg = new SolidBrush(DisabledBack))
+                    e.Graphics.FillRectangle(bg, 1, 1, b.Width - 2, b.Height - 2);
+                TextRenderer.DrawText(e.Graphics, b.Text, b.Font,
+                    new Rectangle(0, 0, b.Width, b.Height), DisabledInk,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            };
             if (onClick != null) button.Click += onClick;
             parent.Controls.Add(button);
             return button;
@@ -235,6 +269,7 @@ namespace VibeBridge
             dialog.StartPosition = FormStartPosition.CenterParent;
             dialog.ClientSize = size;
             dialog.Padding = new Padding(14);
+            dialog.HandleCreated += delegate { ApplyDarkTitleBar(dialog.Handle); };
             return dialog;
         }
 
@@ -263,6 +298,7 @@ namespace VibeBridge
                 ok.DialogResult = DialogResult.OK;
                 dialog.AcceptButton = ok;
             }
+
             dialog.Controls.Add(row);
             dialog.CancelButton = cancel;
         }

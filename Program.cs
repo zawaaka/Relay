@@ -18,7 +18,8 @@ namespace VibeBridge
         private NotifyIcon trayIcon;
         private AppConfig config;
         private Button chooseButton;
-        private Button openFolderButton;
+        private Button openButton;
+        private Button updateButton;
         private Button settingsButton;
         private Button donateButton;
         private Button rollbackButton;
@@ -27,6 +28,7 @@ namespace VibeBridge
         private Button startCtxButton;
         private Button deltaCtxButton;
         private Button errorCtxButton;
+        private ReleaseInfo pendingRelease;
         private string project;
         private bool busy;
         private bool forceExit;
@@ -45,7 +47,6 @@ namespace VibeBridge
         {
             ContextMenu menu = new ContextMenu();
             menu.MenuItems.Add("Открыть Relay", delegate { RestoreFromTray(); });
-            menu.MenuItems.Add("Открыть папку проекта", delegate { OnOpenFolder(this, EventArgs.Empty); });
             menu.MenuItems.Add("Собрать проект", delegate { if (!busy && project != null) OnBuild(this, EventArgs.Empty); });
             menu.MenuItems.Add("Контекст: Дельта", delegate { if (!busy && project != null) OnContextDelta(this, EventArgs.Empty); });
             menu.MenuItems.Add("-");
@@ -71,6 +72,55 @@ namespace VibeBridge
             base.OnShown(e);
             if (!string.IsNullOrEmpty(config.ProjectPath) && Directory.Exists(config.ProjectPath))
                 SetProject(config.ProjectPath);
+            CheckUpdatesAsync();
+        }
+
+        private void CheckUpdatesAsync()
+        {
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                ReleaseInfo rel = Updater.CheckLatest();
+                if (rel == null || IsDisposed) return;
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    pendingRelease = rel;
+                    updateButton.Text = "↻ v" + rel.Version;
+                    updateButton.ForeColor = OkColor;
+                    updateButton.FlatAppearance.BorderColor = OkColor;
+                    updateButton.Visible = true;
+                    Log("Доступно обновление Relay v" + rel.Version);
+                });
+            });
+        }
+
+        private void OnUpdate(object sender, EventArgs e)
+        {
+            if (pendingRelease == null) return;
+            string q = string.Format("Установить обновление Relay v{0} с GitHub?\nПрограмма перезапустится автоматически.", pendingRelease.Version);
+            if (!Confirm(q)) return;
+            ReleaseInfo target = pendingRelease;
+            SetBusy(true);
+            Log("Скачивание Relay v" + target.Version + "...");
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string err = null;
+                try { Updater.DownloadAndApply(target); }
+                catch (Exception ex) { err = ex.Message; }
+                if (IsDisposed) return;
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    if (err != null)
+                    {
+                        Log("Ошибка обновления: " + err);
+                        SetBusy(false);
+                    }
+                    else
+                    {
+                        forceExit = true;
+                        Application.Exit();
+                    }
+                });
+            });
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -100,7 +150,7 @@ namespace VibeBridge
         {
             if (!busy && project != null)
             {
-                if (keyData == (Keys.Control | Keys.O)) { OnOpenFolder(this, EventArgs.Empty); return true; }
+                if (keyData == (Keys.Control | Keys.O)) { OnOpenProject(this, EventArgs.Empty); return true; }
                 if (keyData == (Keys.Control | Keys.B)) { OnBuild(this, EventArgs.Empty); return true; }
                 if (keyData == (Keys.Control | Keys.Z)) { OnRollback(this, EventArgs.Empty); return true; }
                 if (keyData == (Keys.Control | Keys.D1)) { OnContextStart(this, EventArgs.Empty); return true; }
@@ -129,7 +179,8 @@ namespace VibeBridge
             busy = value;
             bool hasProj = project != null;
             chooseButton.Enabled = !value;
-            openFolderButton.Enabled = hasProj;
+            openButton.Enabled = !value && hasProj;
+            updateButton.Enabled = !value;
             settingsButton.Enabled = !value;
             buildButton.Enabled = !value && hasProj;
             rollbackButton.Enabled = !value && hasProj;
@@ -185,14 +236,10 @@ namespace VibeBridge
             }
         }
 
-        private void OnOpenFolder(object sender, EventArgs e)
+        private void OnOpenProject(object sender, EventArgs e)
         {
-            try
-            {
-                if (project != null && Directory.Exists(project))
-                    Process.Start("explorer.exe", project);
-            }
-            catch (Exception ex) { Log("Ошибка открытия папки: " + ex.Message); }
+            if (project != null && Directory.Exists(project))
+                Process.Start("explorer.exe", project);
         }
 
         private void OnSettings(object sender, EventArgs e)
