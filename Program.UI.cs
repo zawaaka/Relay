@@ -24,8 +24,8 @@ namespace VibeBridge
             Font = new Font("Segoe UI", 9.5f);
             AutoScaleDimensions = new SizeF(96f, 96f);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(760, 480);
-            MinimumSize = new Size(680, 400);
+            ClientSize = new Size(790, 480);
+            MinimumSize = new Size(710, 400);
             Padding = new Padding(14);
 
             try
@@ -61,7 +61,10 @@ namespace VibeBridge
             topLeft.Padding = new Padding(0);
 
             chooseButton = MakeButton(topLeft, "Выбрать проект", OnChoose);
-            chooseButton.Margin = new Padding(0, 1, 8, 0);
+            chooseButton.Margin = new Padding(0, 1, 6, 0);
+
+            openFolderButton = MakeButton(topLeft, "📂 Открыть", OnOpenFolder);
+            openFolderButton.Margin = new Padding(0, 1, 8, 0);
 
             statusBadge.AutoSize = true;
             statusBadge.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
@@ -252,13 +255,15 @@ namespace VibeBridge
             Button cancel = MakeButton(row, "Отмена", null);
             cancel.DialogResult = DialogResult.Cancel;
 
-            Button ok = MakeButton(row, okText, null);
-            ok.ForeColor = Accent;
-            ok.FlatAppearance.BorderColor = Accent;
-            ok.DialogResult = DialogResult.OK;
-
+            if (!string.IsNullOrEmpty(okText))
+            {
+                Button ok = MakeButton(row, okText, null);
+                ok.ForeColor = Accent;
+                ok.FlatAppearance.BorderColor = Accent;
+                ok.DialogResult = DialogResult.OK;
+                dialog.AcceptButton = ok;
+            }
             dialog.Controls.Add(row);
-            dialog.AcceptButton = ok;
             dialog.CancelButton = cancel;
         }
     }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Windows.Forms;
@@ -17,6 +18,7 @@ namespace VibeBridge
         private NotifyIcon trayIcon;
         private AppConfig config;
         private Button chooseButton;
+        private Button openFolderButton;
         private Button settingsButton;
         private Button donateButton;
         private Button rollbackButton;
@@ -43,6 +45,7 @@ namespace VibeBridge
         {
             ContextMenu menu = new ContextMenu();
             menu.MenuItems.Add("Открыть Relay", delegate { RestoreFromTray(); });
+            menu.MenuItems.Add("Открыть папку проекта", delegate { OnOpenFolder(this, EventArgs.Empty); });
             menu.MenuItems.Add("Собрать проект", delegate { if (!busy && project != null) OnBuild(this, EventArgs.Empty); });
             menu.MenuItems.Add("Контекст: Дельта", delegate { if (!busy && project != null) OnContextDelta(this, EventArgs.Empty); });
             menu.MenuItems.Add("-");
@@ -97,6 +100,7 @@ namespace VibeBridge
         {
             if (!busy && project != null)
             {
+                if (keyData == (Keys.Control | Keys.O)) { OnOpenFolder(this, EventArgs.Empty); return true; }
                 if (keyData == (Keys.Control | Keys.B)) { OnBuild(this, EventArgs.Empty); return true; }
                 if (keyData == (Keys.Control | Keys.Z)) { OnRollback(this, EventArgs.Empty); return true; }
                 if (keyData == (Keys.Control | Keys.D1)) { OnContextStart(this, EventArgs.Empty); return true; }
@@ -125,6 +129,7 @@ namespace VibeBridge
             busy = value;
             bool hasProj = project != null;
             chooseButton.Enabled = !value;
+            openFolderButton.Enabled = hasProj;
             settingsButton.Enabled = !value;
             buildButton.Enabled = !value && hasProj;
             rollbackButton.Enabled = !value && hasProj;
@@ -178,6 +183,16 @@ namespace VibeBridge
                 if (dialog.ShowDialog(this) == DialogResult.OK)
                     SetProject(dialog.SelectedPath);
             }
+        }
+
+        private void OnOpenFolder(object sender, EventArgs e)
+        {
+            try
+            {
+                if (project != null && Directory.Exists(project))
+                    Process.Start("explorer.exe", project);
+            }
+            catch (Exception ex) { Log("Ошибка открытия папки: " + ex.Message); }
         }
 
         private void OnSettings(object sender, EventArgs e)
