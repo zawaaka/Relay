@@ -23,47 +23,54 @@ namespace VibeBridge
 
         public static ReleaseInfo CheckLatest()
         {
-            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768 | SecurityProtocolType.Tls;
-            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(ApiUrl);
-            req.UserAgent = "Relay-Updater";
-            req.Accept = "application/vnd.github.v3+json";
-            req.Timeout = 10000;
-
-            string json;
-            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
-            using (StreamReader reader = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
-                json = reader.ReadToEnd();
-
-            Match tagMatch = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"v?([^\"]+)\"");
-            if (!tagMatch.Success) return null;
-            string remoteVer = tagMatch.Groups[1].Value.Trim();
-            if (!IsNewerVersion(remoteVer, CurrentVersion)) return null;
-
-            MatchCollection assets = Regex.Matches(json, "\"name\"\\s*:\\s*\"([^\"]+\\.(?:exe|zip))\"[\\s\\S]*?\"browser_download_url\"\\s*:\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase);
-            string url = null;
-            string fileName = null;
-            foreach (Match m in assets)
+            try
             {
-                string name = m.Groups[1].Value;
-                if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    fileName = name;
-                    url = m.Groups[2].Value;
-                    break;
-                }
-                if (url == null)
-                {
-                    fileName = name;
-                    url = m.Groups[2].Value;
-                }
-            }
-            if (url == null) return null;
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768 | SecurityProtocolType.Tls;
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create(ApiUrl);
+                req.UserAgent = "Relay-Updater";
+                req.Accept = "application/vnd.github.v3+json";
+                req.Timeout = 10000;
 
-            ReleaseInfo info = new ReleaseInfo();
-            info.Version = remoteVer;
-            info.DownloadUrl = url;
-            info.FileName = fileName;
-            return info;
+                string json;
+                using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                using (StreamReader reader = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    json = reader.ReadToEnd();
+
+                Match tagMatch = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"v?([^\"]+)\"");
+                if (!tagMatch.Success) return null;
+                string remoteVer = tagMatch.Groups[1].Value.Trim();
+                if (!IsNewerVersion(remoteVer, CurrentVersion)) return null;
+
+                MatchCollection assets = Regex.Matches(json, "\"name\"\\s*:\\s*\"([^\"]+\\.(?:exe|zip))\"[\\s\\S]*?\"browser_download_url\"\\s*:\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase);
+                string url = null;
+                string fileName = null;
+                foreach (Match m in assets)
+                {
+                    string name = m.Groups[1].Value;
+                    if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        fileName = name;
+                        url = m.Groups[2].Value;
+                        break;
+                    }
+                    if (url == null)
+                    {
+                        fileName = name;
+                        url = m.Groups[2].Value;
+                    }
+                }
+                if (url == null) return null;
+
+                ReleaseInfo info = new ReleaseInfo();
+                info.Version = remoteVer;
+                info.DownloadUrl = url;
+                info.FileName = fileName;
+                return info;
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private static bool IsNewerVersion(string remote, string local)

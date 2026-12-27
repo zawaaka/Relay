@@ -27,7 +27,7 @@ namespace VibeBridge
                 };
 
                 Label title = new Label();
-                title.Text = "Relay v1.1";
+                title.Text = "Relay v" + Updater.CurrentVersion;
                 title.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
                 title.ForeColor = ColorTranslator.FromHtml("#e4e4e7");
                 title.Location = new Point(16, 14);

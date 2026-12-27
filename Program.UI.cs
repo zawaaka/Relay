@@ -69,6 +69,7 @@ namespace VibeBridge
 
             updateButton = MakeButton(topRight, "↻ Обновить", OnUpdate);
             updateButton.Margin = new Padding(0, 1, 6, 0);
+            updateButton.Visible = false;
 
             settingsButton = MakeButton(topRight, "⚙ Настройки", OnSettings);
             settingsButton.Margin = new Padding(0, 1, 6, 0);
